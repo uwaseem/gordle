@@ -27,8 +27,8 @@ function scoreGuess(guess, answer) {
 
 // The Draw: picks random Word Numbers from 1 to the highest allowed (by
 // default the highest in the list), drawing again whenever a number was
-// already picked.
-function drawAnswers(words, count = BOARD_COUNT, random = Math.random, highest = null) {
+// already picked or its word fails the letter rule, if any.
+function drawAnswers(words, count = BOARD_COUNT, random = Math.random, highest = null, letterRule = null) {
   const wordsByNumber = new Map();
   let top = 0;
   for (const entry of words) {
@@ -36,9 +36,10 @@ function drawAnswers(words, count = BOARD_COUNT, random = Math.random, highest =
     if (entry.n > top) top = entry.n;
   }
   if (highest === null) highest = top;
+  const eligible = (word) => !letterRule || letterRule(word);
   let pool = 0;
   for (const entry of words) {
-    if (entry.n <= highest) pool++;
+    if (entry.n <= highest && eligible(entry.w)) pool++;
   }
   if (count > pool) {
     throw new Error(`Cannot draw ${count} Answers from ${pool} words`);
@@ -49,24 +50,33 @@ function drawAnswers(words, count = BOARD_COUNT, random = Math.random, highest =
     const number = Math.floor(random() * highest) + 1;
     if (picked.has(number)) continue;
     picked.add(number);
-    answers.push(wordsByNumber.get(number));
+    const word = wordsByNumber.get(number);
+    if (eligible(word)) answers.push(word);
   }
   return answers;
 }
 
-// A Mode's highest Answer Word Number: Easy stops at the Common count, Hard
-// at the Answer count. Words above the Answer count are Guess-only.
-function highestAnswer(wordList, mode) {
-  if (mode === "easy") return wordList.commonCount;
-  if (mode === "hard") return wordList.answerCount;
-  throw new Error(`Unknown Mode: ${mode}`);
+// Noob's letter rule: no letter appears more than once.
+function hasFiveDifferentLetters(word) {
+  return new Set(word).size === word.length;
 }
 
-// wordList is { words, commonCount, answerCount }; mode is "easy" or "hard".
+// A Mode is its highest Answer Word Number plus an optional letter rule.
+// Easy and Noob stop at the Common count, Hard at the Answer count; words
+// above the Answer count are Guess-only.
+const MODE_RULES = {
+  easy: { highest: (wordList) => wordList.commonCount, letterRule: null },
+  hard: { highest: (wordList) => wordList.answerCount, letterRule: null },
+  noob: { highest: (wordList) => wordList.commonCount, letterRule: hasFiveDifferentLetters },
+};
+
+// wordList is { words, commonCount, answerCount }; mode is "easy", "hard" or "noob".
 function createGame(wordList, mode, random = Math.random) {
+  if (!Object.prototype.hasOwnProperty.call(MODE_RULES, mode)) throw new Error(`Unknown Mode: ${mode}`);
+  const { highest, letterRule } = MODE_RULES[mode];
   const { words } = wordList;
   return {
-    answers: drawAnswers(words, BOARD_COUNT, random, highestAnswer(wordList, mode)),
+    answers: drawAnswers(words, BOARD_COUNT, random, highest(wordList), letterRule),
     guesses: [],
     status: "playing",
     wordList: new Set(words.map((entry) => entry.w)),

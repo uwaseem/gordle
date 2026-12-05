@@ -35,6 +35,11 @@ test("Word List: Common words score at least 3.0, Uncommon words below 3.0", () 
   }
 });
 
+test("Word List: at least 32 Common words have five different letters, enough for Noob", () => {
+  const eligible = WORDS.filter(({ n, w }) => n <= COMMON_COUNT && new Set(w).size === 5);
+  assert.ok(eligible.length >= 32, `${eligible.length} Noob-eligible words`);
+});
+
 test("Word List: spot checks from the spec land in the right Tier", () => {
   const byWord = new Map(WORDS.map((e) => [e.w, e.n]));
   const tier = (w) => (byWord.get(w) <= COMMON_COUNT ? "common" : byWord.get(w) <= ANSWER_COUNT ? "uncommon" : "guess-only");

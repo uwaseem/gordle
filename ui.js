@@ -3,7 +3,7 @@
 // tiles so a keystroke touches at most one tile per unsolved Board.
 
 let game;
-let mode; // "easy" or "hard": the Mode new games start in
+let mode; // "easy", "hard" or "noob": the Mode new games start in
 let pendingMode = null; // the Mode the open confirm dialog would switch to
 
 const WORD_LENGTH = 5;
@@ -11,7 +11,8 @@ const FLASH_MS = 1600;
 const REVEAL_MARGIN_PX = 12;
 const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const MODE_KEY = "gordle-mode";
-const MODE_NAMES = { easy: "Easy", hard: "Hard" };
+const MODE_NAMES = { easy: "Easy", hard: "Hard", noob: "Noob" };
+const NOOB_TITLE = "Noob Mode: every Answer has five different letters. Tap to go back to Easy";
 const REFRESH_CONFIRM_TEXT = "Start a new game? Your progress will be lost";
 const REJECTION_TEXT = {
   length: "Not enough letters",
@@ -30,6 +31,7 @@ const refreshEl = document.getElementById("refresh");
 const confirmEl = document.getElementById("confirm");
 const confirmTextEl = document.getElementById("confirm-text");
 const modeEl = document.getElementById("mode");
+const easyEl = modeEl.querySelector('button[data-mode="easy"]');
 const topbarEl = document.querySelector(".topbar");
 
 const boardViews = []; // per Board: { el, selectEl, drawn, current, answered, confirmed }
@@ -479,10 +481,11 @@ function onRefresh() {
 
 // --- Mode ---
 
-// Blocked or broken storage falls back to Easy.
+// Blocked or broken storage, or an unknown saved value, falls back to Easy.
 function loadMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === "hard" ? "hard" : "easy";
+    const saved = localStorage.getItem(MODE_KEY);
+    return Object.prototype.hasOwnProperty.call(MODE_NAMES, saved) ? saved : "easy";
   } catch {
     return "easy";
   }
@@ -496,10 +499,18 @@ function saveMode() {
   }
 }
 
+// In Noob the Easy slot becomes a pressed Noob pill (Noob | Hard); tapping
+// it still chooses Easy, which is how Noob is left.
 function renderMode() {
+  const inNoob = mode === "noob";
   for (const button of modeEl.querySelectorAll("button[data-mode]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+    const buttonMode = inNoob && button === easyEl ? "noob" : button.dataset.mode;
+    button.setAttribute("aria-pressed", String(buttonMode === mode));
   }
+  easyEl.textContent = MODE_NAMES[inNoob ? "noob" : "easy"];
+  easyEl.classList.toggle("noob", inNoob);
+  if (inNoob) easyEl.title = NOOB_TITLE;
+  else easyEl.removeAttribute("title");
 }
 
 function switchMode(next) {

@@ -336,6 +336,88 @@ test("createGame: throws on an unknown Mode", () => {
   assert.throws(() => createGame(TIERED, "medium"));
 });
 
+// --- createGame: Noob -----------------------------------------------------
+
+// Words with five different letters: letters a-z taken at a fixed step from
+// a starting letter, so no two share their first two letters.
+function differentLetterWords(count) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz";
+  const words = [];
+  for (let i = 0; i < count; i++) {
+    const start = i % 26;
+    const step = 1 + Math.floor(i / 26);
+    let word = "";
+    for (let k = 0; k < 5; k++) word += alphabet[(start + k * step) % 26];
+    words.push(word);
+  }
+  return words;
+}
+
+// The same word with its last letter replaced by its first, so one repeats.
+function withRepeat(word) {
+  return word.slice(0, 4) + word[0];
+}
+
+// A 100-word list, 40 Common, 30 Uncommon, 30 Guess-only, where every word
+// has five different letters except the Common Word Numbers given.
+function noobList(repeatNumbers = [5, 10, 15, 20, 25, 30, 35, 40]) {
+  const words = differentLetterWords(LIST_SIZE).map((w, i) => ({
+    n: i + 1,
+    w: repeatNumbers.includes(i + 1) ? withRepeat(w) : w,
+  }));
+  return listOf(words, 40, 70);
+}
+
+// Default: 32 of the 40 Common words have five different letters.
+const NOOB = noobList();
+
+function hasFiveDifferentLetters(word) {
+  return new Set(word).size === 5;
+}
+
+test("createGame: Noob only draws Common words, each with five different letters", () => {
+  const numberOf = new Map(NOOB.words.map((e) => [e.w, e.n]));
+  const random = seededRandom(7);
+  for (let i = 0; i < 200; i++) {
+    for (const answer of createGame(NOOB, "noob", random).answers) {
+      assert.ok(numberOf.get(answer) <= 40, `${answer} is Common`);
+      assert.ok(hasFiveDifferentLetters(answer), `${answer} has five different letters`);
+    }
+  }
+});
+
+test("createGame: Noob's injected random maps onto 1..Common count and redraws a repeated-letter word", () => {
+  // 5 and 40 repeat a letter; 1 and 39 are the lowest and highest eligible.
+  const eligibleRest = range(2, 38).filter((n) => n % 5 !== 0);
+  const numbers = [5, 1, 40, 39].concat(eligibleRest);
+  const random = randomFor(numbers, 40);
+  const game = createGame(NOOB, "noob", random);
+  assert.strictEqual(game.answers[0], NOOB.words[0].w);
+  assert.strictEqual(game.answers[1], NOOB.words[38].w);
+  assert.strictEqual(game.answers.length, 32);
+  assert.strictEqual(random.calls(), 34);
+});
+
+test("createGame: Noob never draws an Uncommon or Guess-only word", () => {
+  const seen = numbersDrawn(NOOB, "noob");
+  assert.ok(Math.max(...seen) <= 40);
+  assert.ok(seen.has(1) && seen.has(39));
+});
+
+test("createGame: Noob throws when fewer than 32 Common words have five different letters", () => {
+  const thirtyOne = noobList([1, 5, 10, 15, 20, 25, 30, 35, 40]);
+  assert.throws(() => createGame(thirtyOne, "noob"), /from 31 words/);
+  assert.doesNotThrow(() => createGame(thirtyOne, "easy"));
+  assert.doesNotThrow(() => createGame(NOOB, "noob"));
+});
+
+test("createGame: a Guess with repeated letters is accepted in Noob", () => {
+  const game = createGame(NOOB, "noob");
+  const repeated = NOOB.words[4].w;
+  assert.ok(!hasFiveDifferentLetters(repeated));
+  assert.deepStrictEqual(submitGuess(game, repeated), { ok: true });
+});
+
 // --- submitGuess: rejections ----------------------------------------------
 
 function assertRejected(game, guess, reason) {

@@ -29,6 +29,10 @@
   --flash: #f4b23e;
   --invalid: #ff6b6b;
 
+  /* Noob's pill: a plain green, kept clear of the teal of a correct tile. */
+  --noob: #5cc160;
+  --noob-ink: #0b1a0c;
+
   /* Monospace gives every letter the same footprint, which keeps a dense
      wall of tiny tiles even and gives the page an instrument-panel feel. */
   --font: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -116,7 +120,7 @@ button:focus-visible {
   stroke-linejoin: round;
 }
 
-/* Easy | Hard: two buttons joined into one control. */
+/* Easy | Hard (Noob | Hard in Noob): two buttons joined into one control. */
 .mode-switch {
   display: flex;
   height: 36px;
@@ -137,6 +141,11 @@ button:focus-visible {
 .mode-option[aria-pressed="true"] {
   background: var(--key);
   color: var(--key-ink);
+}
+
+.mode-option.noob[aria-pressed="true"] {
+  background: var(--noob);
+  color: var(--noob-ink);
 }
 
 @media (max-width: 360px) {
