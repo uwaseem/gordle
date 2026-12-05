@@ -14,6 +14,13 @@ const MODE_KEY = "gordle-mode";
 const MODE_NAMES = { easy: "Easy", hard: "Hard", noob: "Noob" };
 const NOOB_TITLE = "Noob Mode: every Answer has five different letters. Tap to go back to Easy";
 const REFRESH_CONFIRM_TEXT = "Start a new game? Your progress will be lost";
+const UNLOCK_TEXT = "You found Noob Mode! Every Answer has five different letters.";
+const UNLOCK_AT_RISK_TEXT = " Your progress will be lost.";
+const UNLOCKED_TOAST_TEXT = "Noob Mode unlocked";
+const TOAST_MS = 1800;
+const SECRET_TAPS_NEEDED = 5;
+const SECRET_TAP_GAP_MS = 2000; // each tap must land sooner than this after the last
+const SECRET_TAP_HINT_FROM = 3; // this tap and later ones wiggle, until the unlock
 const REJECTION_TEXT = {
   length: "Not enough letters",
   "not-in-list": "Not in word list",
@@ -30,6 +37,7 @@ const keyboardEl = document.getElementById("keyboard");
 const refreshEl = document.getElementById("refresh");
 const confirmEl = document.getElementById("confirm");
 const confirmTextEl = document.getElementById("confirm-text");
+const toastEl = document.getElementById("toast");
 const modeEl = document.getElementById("mode");
 const easyEl = modeEl.querySelector('button[data-mode="easy"]');
 const topbarEl = document.querySelector(".topbar");
@@ -43,6 +51,9 @@ let typedShown = ""; // letters currently painted in the current rows
 let selectedBoard = null; // index of the Selected Board, if any
 let flashText = "";
 let flashTimer = null;
+let toastTimer = null;
+let secretTaps = 0; // Secret Taps counted so far
+let lastSecretTapAt = 0; // when the last Secret Tap landed, from Date.now()
 
 // --- Building ---
 
@@ -520,7 +531,45 @@ function switchMode(next) {
   startNewGame();
 }
 
+function showToast(text) {
+  clearTimeout(toastTimer);
+  toastEl.textContent = text;
+  toastTimer = setTimeout(() => {
+    toastEl.textContent = "";
+  }, TOAST_MS);
+}
+
+function wiggle(el) {
+  el.classList.remove("wiggle");
+  void el.offsetWidth; // restart the animation on back-to-back taps
+  el.classList.add("wiggle");
+}
+
+// Unlocking always asks, even with nothing at risk, so finding Noob is a moment.
+function openUnlock() {
+  openConfirm(UNLOCK_TEXT + (progressAtRisk() ? UNLOCK_AT_RISK_TEXT : ""), "noob");
+}
+
+// A tap on Easy while already in Easy: one of the Secret Taps. Too slow a tap
+// starts the count again.
+function onSecretTap() {
+  const now = Date.now();
+  secretTaps = now - lastSecretTapAt < SECRET_TAP_GAP_MS ? secretTaps + 1 : 1;
+  lastSecretTapAt = now;
+  if (secretTaps >= SECRET_TAPS_NEEDED) {
+    secretTaps = 0;
+    openUnlock();
+  } else if (secretTaps >= SECRET_TAP_HINT_FROM) {
+    wiggle(easyEl);
+  }
+}
+
 function onModeChosen(next) {
+  if (next === "easy" && mode === "easy") {
+    onSecretTap();
+    return;
+  }
+  secretTaps = 0;
   if (next === mode) return;
   if (progressAtRisk()) {
     openConfirm("Switch to " + MODE_NAMES[next] + "? This starts a new game and your progress will be lost", next);
@@ -557,12 +606,15 @@ confirmEl.addEventListener("mousedown", (event) => {
   if (!event.target.closest("button")) event.preventDefault();
 });
 boardsEl.addEventListener("animationend", () => boardsEl.classList.remove("shake"));
+easyEl.addEventListener("animationend", () => easyEl.classList.remove("wiggle"));
 document.getElementById("confirm-cancel").addEventListener("click", () => confirmEl.close());
 document.getElementById("confirm-new").addEventListener("click", () => {
   const next = pendingMode;
   confirmEl.close();
   if (next) switchMode(next);
   else startNewGame();
+  // Noob is hidden, so the only dialog that leads to it is the unlock.
+  if (next === "noob") showToast(UNLOCKED_TOAST_TEXT);
 });
 // Closing the dialog hands focus back to Refresh or the Mode switch; drop it
 // so the next physical Enter submits the typed Guess instead of reopening it.

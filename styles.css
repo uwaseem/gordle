@@ -127,6 +127,8 @@ button:focus-visible {
   padding: 3px;
   border-radius: 6px;
   background: var(--panel);
+  /* Secret Taps come fast; a double tap must not zoom the page. */
+  touch-action: manipulation;
 }
 
 .mode-option {
@@ -146,6 +148,18 @@ button:focus-visible {
 .mode-option.noob[aria-pressed="true"] {
   background: var(--noob);
   color: var(--noob-ink);
+}
+
+/* Hint on the last few Secret Taps that something is about to happen. */
+.mode-option.wiggle { animation: wiggle 250ms ease-in-out; }
+
+@keyframes wiggle {
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-option.wiggle { animation: none; }
 }
 
 @media (max-width: 360px) {
@@ -174,6 +188,25 @@ button:focus-visible {
 @media (max-width: 360px) {
   .status { font-size: 12px; }
 }
+
+/* Brief note hanging just below the top bar, e.g. after unlocking Noob. */
+.toast {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--answer);
+  color: var(--answer-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.toast:empty { display: none; }
 
 /* Boards */
 
